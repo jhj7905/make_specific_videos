@@ -9,3 +9,5 @@ __pycache__/
 intake/mapping.json
 jobs/
 jobs/
+.env
+storage/web/

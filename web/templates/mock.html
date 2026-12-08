@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}개발용 로그인{% endblock %}
+{% block body %}
+<section class="auth">
+  <h2>개발용 로그인</h2>
+  <p class="sub">실제 소셜 로그인 대신 흐름만 확인합니다.
+     <code>MV_WEB_DEV_MOCK=1</code> 일 때만 열립니다.</p>
+  <form method="post" action="/_mock/approve" class="mockform">
+    <input type="hidden" name="state" value="{{ state }}">
+    <input type="hidden" name="redirect_uri" value="{{ redirect_uri }}">
+    <label>식별자 <input name="uid" value="mock-1"></label>
+    <label>닉네임 <input name="nickname" value="테스트"></label>
+    <label>이메일 <input name="email" value="test@example.com"></label>
+    <button class="cta" type="submit">이 계정으로 로그인</button>
+  </form>
+</section>
+{% endblock %}

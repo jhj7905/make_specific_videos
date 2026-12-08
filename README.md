@@ -413,3 +413,38 @@ Pillow 로 전체 캔버스 RGBA PNG 를 만들고 ffmpeg 은 `overlay` 만 시�
 - 웹 주문/업로드 페이지, 렌더 큐, 스마트스토어 커머스API 연동은 아직 없다 (2단계).
   그때 `job.inputs` 의 파일 경로는 고객 입력이 되므로 업로드 디렉터리 밖을
   가리키지 못하게 막아야 한다 (지금은 CLI 전용이라 문제 없음).
+
+## 웹 (로그인)
+
+소셜 로그인만 둔다 — 카카오 · 네이버 · 구글. 이메일/비밀번호는 받지 않는다.
+비밀번호를 직접 보관하면 유출 책임이 생기고, 국내 사용자에게는 소셜 쪽이
+전환도 낫다.
+
+```bash
+pip install fastapi uvicorn httpx jinja2 itsdangerous
+cp .env.example .env          # 값 채우기
+uvicorn web.app:app --reload
+```
+
+`MV_WEB_DEV_MOCK=1` 이면 개발용 목 로그인이 열려서, 실제 제공자 키 없이
+로그인 흐름 전체를 돌려볼 수 있다. **운영에서는 반드시 0.**
+
+각 제공자 콘솔에 Redirect URI 를 등록해야 한다.
+
+```
+{BASE_URL}/auth/kakao/callback
+{BASE_URL}/auth/naver/callback
+{BASE_URL}/auth/google/callback
+```
+
+지키는 것
+- `state` 를 쿠키에 묶어 콜백에서 대조한다 (CSRF). 한 번 쓰면 버린다.
+- 카카오·구글에는 PKCE(S256). 네이버는 문서화돼 있지 않아 끈다.
+- 세션 쿠키에는 `user_id` 만 담는다. 액세스 토큰은 쿠키에도 로그에도 남기지 않는다.
+- `next` 는 사이트 내부 경로만 허용한다 (오픈 리다이렉트 방지).
+- 클라이언트 ID 가 없는 제공자는 `get()` 이 막는다. 안 그러면 주소를 직접 친
+  사용자가 엉뚱한 client_id 로 제공자에게 넘어가 그쪽 오류 화면을 본다.
+
+⚠️ **Location 헤더에 한글을 넣으면 500 으로 죽는다.** HTTP 헤더는 latin-1 만
+담는다. 오류는 ASCII 코드(`?error=state`)로 넘기고 문구는 `app.ERRORS` 에서
+매핑한다. 성공 경로는 ASCII 라 이 버그가 테스트에서 늦게 드러났다.

@@ -1,0 +1,72 @@
+/* 상품(스크랩북 영상)과 같은 톤 — 크림 종이와 잉크 */
+:root{
+  --paper:#F4F1EB; --card:#FFFDF9; --ink:#2E2A26; --dim:#8C8476;
+  --line:#E3DDD1; --accent:#B4553F;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);
+  font-family:"Pretendard",-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+  line-height:1.6;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+
+.bar{display:flex;align-items:center;justify-content:space-between;
+  padding:16px 24px;border-bottom:1px solid var(--line)}
+.brand{font-weight:700;letter-spacing:-.01em}
+.beta{font-size:11px;color:var(--dim);border:1px solid var(--line);
+  border-radius:99px;padding:1px 7px;margin-left:8px;vertical-align:2px}
+.who{color:var(--dim);margin-right:14px;font-size:14px}
+.ghost{font-size:14px;border:1px solid var(--line);border-radius:99px;
+  padding:7px 16px;background:var(--card)}
+.ghost:hover{border-color:var(--dim)}
+
+main{max-width:760px;margin:0 auto;padding:56px 24px 72px}
+.hero{text-align:center}
+.kicker{letter-spacing:.42em;font-size:12px;color:var(--dim);margin:0 0 18px}
+h1{font-size:34px;line-height:1.35;margin:0 0 18px;letter-spacing:-.02em}
+.lead{color:var(--dim);margin:0 auto 30px;max-width:30em}
+.cta{display:inline-block;background:var(--ink);color:var(--paper);
+  border-radius:99px;padding:14px 30px;font-weight:600}
+.cta:hover{background:#45403a}
+.note{color:var(--dim);font-size:13px;margin-top:14px}
+
+.steps{display:grid;gap:16px;grid-template-columns:repeat(3,1fr);margin-top:64px}
+.step{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}
+.step b{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;
+  background:var(--ink);color:var(--paper);font-size:13px}
+.step h3{font-size:16px;margin:12px 0 6px}
+.step p{font-size:13.5px;color:var(--dim);margin:0}
+
+.auth{max-width:380px;margin:0 auto;text-align:center}
+.auth h2{font-size:24px;margin:0 0 8px}
+.sub{color:var(--dim);font-size:14px;margin:0 0 28px}
+.social{display:grid;gap:10px}
+.btn{display:flex;align-items:center;justify-content:center;gap:9px;
+  border-radius:12px;padding:14px;font-weight:600;font-size:15px;
+  border:1px solid transparent}
+.btn .ico{width:17px;height:17px;border-radius:4px;background:currentColor;opacity:.85}
+.btn.kakao{background:#FEE500;color:#191600}
+.btn.naver{background:#03C75A;color:#fff}
+.btn.google{background:#fff;color:#3C4043;border-color:#DADCE0}
+.btn.mock{background:var(--card);color:var(--dim);border:1px dashed var(--line)}
+.btn:hover{filter:brightness(.96)}
+
+.err{background:#FBEAE6;border:1px solid #EFC9C0;color:#8E3A26;
+  border-radius:10px;padding:11px 14px;font-size:14px;margin:0 0 18px}
+.fine{color:var(--dim);font-size:12px;margin-top:26px;line-height:1.7}
+code{background:var(--card);border:1px solid var(--line);border-radius:5px;
+  padding:1px 5px;font-size:12px}
+
+.mockform{display:grid;gap:12px;text-align:left;margin-top:8px}
+.mockform label{font-size:13px;color:var(--dim);display:grid;gap:5px}
+.mockform input{padding:10px 12px;border:1px solid var(--line);border-radius:9px;
+  background:var(--card);color:var(--ink);font:inherit}
+
+footer{border-top:1px solid var(--line);padding:22px 24px;text-align:center;
+  color:var(--dim);font-size:12.5px}
+.sep{margin:0 8px;opacity:.5}
+
+@media (max-width:640px){
+  main{padding:40px 20px 56px}
+  h1{font-size:27px}
+  .steps{grid-template-columns:1fr}
+}

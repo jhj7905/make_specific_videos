@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block body %}
+<section class="hero">
+  <p class="kicker">OUR LOVE STORY</p>
+  <h1>사진 몇 장이면<br>두 사람의 이야기가 됩니다</h1>
+  <p class="lead">사진과 문구를 올려주시면 직접 만들어 보내드립니다.
+     손글씨와 종이 질감으로 완성하는 1분 37초짜리 영상입니다.</p>
+  {% if user %}
+    <a class="cta" href="/order/new">주문 시작하기</a>
+    <p class="note">보관함에서 완성본을 받아보실 수 있습니다.</p>
+  {% else %}
+    <a class="cta" href="/login?next=/order/new">로그인하고 시작하기</a>
+    <p class="note">카카오 · 네이버 · 구글 계정으로 3초면 됩니다.</p>
+  {% endif %}
+</section>
+
+<section class="steps">
+  <div class="step"><b>1</b><h3>자료 올리기</h3>
+    <p>사진 12~24장과 문구를 올려주세요. 올리는 중에 해상도와 길이를 자동으로 확인해 드립니다.</p></div>
+  <div class="step"><b>2</b><h3>제작과 검수</h3>
+    <p>직접 렌더하고 한 장면씩 확인합니다. 자동 생성본을 그대로 보내지 않습니다.</p></div>
+  <div class="step"><b>3</b><h3>받아보기</h3>
+    <p>미리보기를 먼저 보내드리고, 수정 1회 후 최종본을 보관함에 올려드립니다.</p></div>
+</section>
+{% endblock %}

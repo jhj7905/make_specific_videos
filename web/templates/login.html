@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}로그인 · 영상 주문제작{% endblock %}
+{% block body %}
+<section class="auth">
+  <h2>로그인</h2>
+  <p class="sub">주문과 보관함을 쓰시려면 로그인이 필요합니다.</p>
+
+  {% if error %}<p class="err">{{ error }}</p>{% endif %}
+
+  {% if providers %}
+    <div class="social">
+      {% for p in providers %}
+        <a class="btn {{ p.name }}" href="/auth/{{ p.name }}?next={{ next_url|urlencode }}">
+          <span class="ico" aria-hidden="true"></span>{{ p.label }}
+        </a>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="err">사용 가능한 로그인 수단이 없습니다.
+       <code>MV_KAKAO_CLIENT_ID</code> 등을 설정하거나
+       <code>MV_WEB_DEV_MOCK=1</code> 로 개발용 로그인을 켜세요.</p>
+  {% endif %}
+
+  <p class="fine">로그인하면 이용약관과 개인정보처리방침에 동의하는 것으로 봅니다.
+     사진은 제작과 보관함 제공 목적으로만 사용하며, 요청 시 삭제해 드립니다.</p>
+</section>
+{% endblock %}
