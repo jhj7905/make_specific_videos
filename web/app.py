@@ -1,8 +1,8 @@
-"""주문제작 영상 서비스 — 웹 진입점.
+"""주문제작 영상 서비스 — 웹 진입점 (랜딩 · 로그인).
 
-지금 범위는 로그인까지다. 제작 모델은 '주문제작' 이므로, 고객은 자료를
-올리고 완성본을 받아갈 뿐 렌더를 직접 돌리지 않는다. 렌더와 검수는
-운영자가 CLI 로 한다(기존 check / render 동선 그대로).
+주문·보관함 라우트는 web/routes.py, 운영자 명령은 web/admin.py 에 있다.
+제작 모델은 '주문제작' 이므로 고객은 자료를 올리고 완성본을 받아갈 뿐
+렌더를 직접 돌리지 않는다.
 
   uvicorn web.app:app --reload
 """
@@ -12,39 +12,34 @@ from pathlib import Path
 from fastapi import FastAPI, Request, Form
 from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
+from contextlib import asynccontextmanager
 
 from web import config, db, oauth, session
-
-BASE = Path(__file__).resolve().parent
-app = FastAPI(title="영상 주문제작")
-app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
-tpl = Jinja2Templates(directory=str(BASE / "templates"))
+from web.deps import BASE, current_user, page
+from web.routes import router as order_router
 
 
-@app.on_event("startup")
-def _startup() -> None:
+@asynccontextmanager
+async def lifespan(_app):
     db.init()
     if not config.SECRET_KEY:
         print("[warn] MV_WEB_SECRET 미설정 — 재시작하면 모든 세션이 끊깁니다")
     if config.DEV_MOCK:
         print("[warn] 목 로그인이 켜져 있습니다 (MV_WEB_DEV_MOCK=1). 운영에서는 끄세요")
+    yield
 
 
-def current_user(request: Request) -> dict | None:
-    uid = session.current_user_id(request)
-    return db.get_user(uid) if uid else None
-
-
-def page(request: Request, name: str, **ctx) -> HTMLResponse:
-    return tpl.TemplateResponse(
-        request, name, {"user": current_user(request), **ctx})
+app = FastAPI(title="영상 주문제작", lifespan=lifespan,
+              docs_url=None, redoc_url=None, openapi_url=None)
+app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
+app.include_router(order_router)
 
 
 # ── 화면 ──────────────────────────────────────────────────────────────────
 @app.get("/", response_class=HTMLResponse)
 def index(request: Request):
-    return page(request, "index.html")
+    from web import orders
+    return page(request, "index.html", cards=orders.offered_templates())
 
 
 # 오류는 ASCII 코드로만 넘긴다. HTTP 헤더는 latin-1 만 담을 수 있어서

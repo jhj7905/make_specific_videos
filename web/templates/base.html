@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}영상 주문제작{% endblock %}</title>
+<title>{% block title %}우리의 이야기 · 영상 주문제작{% endblock %}</title>
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
@@ -11,6 +11,7 @@
   <a class="brand" href="/">우리의 이야기<span class="beta">beta</span></a>
   <nav>
     {% if user %}
+      <a class="link" href="/vault">보관함</a>
       <span class="who">{{ user.nickname or '회원' }}님</span>
       <a class="ghost" href="/logout">로그아웃</a>
     {% else %}
@@ -18,7 +19,14 @@
     {% endif %}
   </nav>
 </header>
-<main>{% block body %}{% endblock %}</main>
+<main class="{% block main_class %}{% endblock %}">
+  {% if flash %}
+    <div class="flash {{ flash.k }}" role="status">
+      {% for m in flash.m %}<p>{{ m }}</p>{% endfor %}
+    </div>
+  {% endif %}
+  {% block body %}{% endblock %}
+</main>
 <footer>
   <span>주문제작 영상 서비스</span>
   <span class="sep">·</span><a href="#">이용약관</a>

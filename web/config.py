@@ -28,3 +28,18 @@ def oauth_creds(provider: str) -> tuple[str, str]:
     p = provider.upper()
     return (os.environ.get(f"MV_{p}_CLIENT_ID", ""),
             os.environ.get(f"MV_{p}_CLIENT_SECRET", ""))
+
+
+# ── 주문 ──────────────────────────────────────────────────────────────────
+ORDERS_DIR = DATA_DIR / "orders"
+JOBS_DIR = ROOT / "jobs" / "orders"
+
+# 고객에게 보여줄 템플릿. 음원 라이선스가 정리된 것만 올린다.
+TEMPLATES = [t.strip() for t in os.environ.get(
+    "MV_WEB_TEMPLATES", "scrapbook_love_02,scrapbook_love_01").split(",") if t.strip()]
+
+MAX_REVISIONS = int(os.environ.get("MV_WEB_REVISIONS", "1"))
+MAX_PHOTO_BYTES = int(os.environ.get("MV_WEB_MAX_PHOTO_MB", "30")) * 1024 * 1024
+# 한 번의 업로드 요청 상한. 여러 번 나눠 올릴 수 있다.
+MAX_UPLOAD_BYTES = int(os.environ.get("MV_WEB_MAX_UPLOAD_MB", "200")) * 1024 * 1024
+MAX_PIXELS = 120_000_000          # 압축 폭탄 방지

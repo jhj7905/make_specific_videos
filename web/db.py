@@ -22,10 +22,41 @@ CREATE TABLE IF NOT EXISTS users (
   last_login_at TEXT NOT NULL,
   UNIQUE (provider, provider_uid)
 );
+
+CREATE TABLE IF NOT EXISTS orders (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  code           TEXT NOT NULL UNIQUE,      -- 주소·파일명에 쓰는 공개 식별자
+  user_id        INTEGER NOT NULL REFERENCES users(id),
+  template       TEXT NOT NULL,
+  store_order_no TEXT NOT NULL DEFAULT '',  -- 스마트스토어 주문번호 (결제 대조용)
+  status         TEXT NOT NULL DEFAULT 'draft',
+  texts_json     TEXT NOT NULL DEFAULT '{}',
+  revision_note  TEXT NOT NULL DEFAULT '',
+  revisions_used INTEGER NOT NULL DEFAULT 0,
+  created_at     TEXT NOT NULL,
+  updated_at     TEXT NOT NULL,
+  submitted_at   TEXT,
+  published_at   TEXT,
+  confirmed_at   TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
+
+CREATE TABLE IF NOT EXISTS photos (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_id   INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  pos        INTEGER NOT NULL,              -- 1부터. photo{pos} 슬롯에 들어간다
+  stored     TEXT NOT NULL,                 -- 서버가 지은 파일명
+  orig_name  TEXT NOT NULL DEFAULT '',      -- 표시용. 경로에는 절대 쓰지 않는다
+  bytes      INTEGER NOT NULL,
+  width      INTEGER NOT NULL,
+  height     INTEGER NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_photos_order ON photos(order_id, pos);
 """
 
 
-def _now() -> str:
+def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
@@ -34,6 +65,7 @@ def conn():
     config.DATA_DIR.mkdir(parents=True, exist_ok=True)
     c = sqlite3.connect(config.DB_PATH)
     c.row_factory = sqlite3.Row
+    c.execute("PRAGMA foreign_keys = ON")
     try:
         yield c
         c.commit()
@@ -58,7 +90,7 @@ def upsert_user(provider: str, uid: str, nickname: str | None,
                  nickname = COALESCE(excluded.nickname, users.nickname),
                  email    = COALESCE(excluded.email,    users.email),
                  last_login_at = excluded.last_login_at""",
-            (provider, uid, nickname, email, _now(), _now()))
+            (provider, uid, nickname, email, now(), now()))
         row = c.execute(
             "SELECT * FROM users WHERE provider=? AND provider_uid=?",
             (provider, uid)).fetchone()

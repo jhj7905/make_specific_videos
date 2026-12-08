@@ -448,3 +448,53 @@ uvicorn web.app:app --reload
 ⚠️ **Location 헤더에 한글을 넣으면 500 으로 죽는다.** HTTP 헤더는 latin-1 만
 담는다. 오류는 ASCII 코드(`?error=state`)로 넘기고 문구는 `app.ERRORS` 에서
 매핑한다. 성공 경로는 ASCII 라 이 버그가 테스트에서 늦게 드러났다.
+
+## 웹 (주문 · 보관함 · 운영)
+
+제작 모델은 **주문제작**이다. 고객은 자료를 올리고 완성본을 받아갈 뿐 렌더를
+직접 돌리지 않는다. 운영자가 렌더하고 직접 확인한 것만 보관함에 올라간다.
+
+```
+고객   로그인 → 영상 고르기 → 사진·문구 올리기 → 제출
+운영   ./admin.sh list → render → (직접 재생해 확인) → publish
+고객   보관함에서 미리보기 → 수정 요청(1회) 또는 확정 → 최종본 내려받기
+```
+
+```bash
+pip install -r requirements-web.txt
+uvicorn web.app:app --host 0.0.0.0 --port 8000     # 고객용 웹
+
+./admin.sh list                 # 처리할 주문
+./admin.sh show   MXXXXXXXX     # 문구 · 사진 · 수정 요청 · 스토어 주문번호
+./admin.sh render MXXXXXXXX     # check → render (바뀐 씬만)
+./admin.sh publish MXXXXXXXX    # check --sale 통과 시 보관함에 올림
+./admin.sh purge --days 30      # 확정 후 오래된 고객 사진 파기 (--yes 로 실행)
+```
+
+상태: `draft → submitted → producing → preview ⇄ revision → done`
+
+- 결제는 스마트스토어에서 받는다. 고객이 주문번호를 적어 내고, 운영자가
+  `show` 로 보고 대조한다. 자체 결제는 없다.
+- 수정 요청이 오면 `jobs/orders/<코드>.json` 을 고치고 `render` → `publish`.
+  job 을 고친 뒤 렌더하지 않고 `publish` 하면 막는다.
+- 최종본은 `publish` 때 함께 올라가지만 고객이 **확정한 뒤에만** 내려받을 수 있다.
+- 미리보기 도착 알림은 아직 없다. `publish` 후 직접 알려야 한다.
+- 운영자 화면을 웹에 두지 않았다. 관리자 로그인은 그 자체가 가장 위험한 문이다.
+
+고객 화면의 점검은 `engine.preflight` 를 그대로 쓰되 고객이 조치할 수 없는
+항목(음원·폰트)은 뺀다. 비워 둔 문구 칸에는 템플릿 예시가 들어가므로, 날짜·
+장소처럼 숫자가 든 예시는 직접 쓰게 막고 나머지는 무엇이 들어가는지 알린다.
+
+업로드
+- 확장자와 파일명은 믿지 않는다. Pillow 가 디코딩한 형식(JPG·PNG·WEBP)으로
+  판정하고 저장 파일명은 서버가 짓는다. 원본은 내보내지 않고 썸네일만 보여준다.
+- 남의 주문은 없는 주문과 똑같이 404 다.
+- `Content-Length` 없는 요청은 411, 한 요청 200MB·사진 한 장 30MB 상한.
+  ⚠️ 앞단(nginx 등)에도 `client_max_body_size` 를 걸 것. 앱의 상한은
+  본문을 받기 시작한 뒤의 방어다.
+- 상태를 바꾸는 요청은 전부 CSRF 토큰을 확인한다.
+
+운영에 올리기 전
+- `MV_WEB_DEV_MOCK=0`, `MV_WEB_SECRET` 지정, https + `MV_WEB_COOKIE_SECURE=1`
+- 이용약관 · 개인정보처리방침 · 환불 안내 (푸터 링크가 비어 있다)
+- `storage/web/` 백업 (DB · 고객 사진 · 완성본이 전부 여기 있다)

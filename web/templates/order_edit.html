@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}자료 올리기 · 우리의 이야기{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block body %}
+<p class="crumb"><a href="/vault">보관함</a> › 주문 {{ o.code }}</p>
+<h2 class="pagetitle">{{ card.name }}</h2>
+<p class="sub left">내용은 버튼을 누를 때마다 저장됩니다. 나중에 이어서 작성해도 됩니다.</p>
+
+<form method="post" action="/order/{{ o.code }}/update" enctype="multipart/form-data" id="orderform">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {# Enter 키의 기본 동작을 '저장' 으로 고정한다. 이게 없으면 폼의 첫 버튼(사진 삭제)이 눌린다 #}
+  <button class="sr" type="submit" name="action" value="save" tabindex="-1" aria-hidden="true">저장</button>
+
+  <section class="panel">
+    <h3>1. 주문 확인</h3>
+    <label class="field">
+      <span>스마트스토어 주문번호 <em>필수</em></span>
+      <input name="store_order_no" value="{{ o.store_order_no }}" inputmode="numeric"
+             autocomplete="off" placeholder="결제 후 받은 주문번호">
+      <small>주문 내역에서 확인할 수 있습니다. 결제 확인에만 사용합니다.</small>
+    </label>
+  </section>
+
+  <section class="panel" id="photos">
+    <h3>2. 사진 <span class="count {{ 'ok' if review.have >= review.need else '' }}">{{ review.have }} / {{ review.need }}{% if review.cap != review.need %}~{{ review.cap }}{% endif %}장</span></h3>
+    <p class="hint">번호 순서대로 영상에 들어갑니다. 화살표로 순서를 바꿀 수 있습니다.
+       JPG · PNG · WEBP, 긴 변 1500px 이상을 권합니다.</p>
+
+    {% if photos %}
+    <ol class="grid">
+      {% for p in photos %}
+      <li>
+        <img src="/order/{{ o.code }}/photo/{{ p.id }}" alt="{{ p.pos }}번 사진" loading="lazy">
+        <span class="num">{{ p.pos }}</span>
+        <span class="dim">{{ p.width }}×{{ p.height }}</span>
+        <span class="tools">
+          <button type="submit" name="action" value="up:{{ p.id }}" title="앞으로" aria-label="{{ p.pos }}번 사진 앞으로" {{ 'disabled' if loop.first }}>‹</button>
+          <button type="submit" name="action" value="down:{{ p.id }}" title="뒤로" aria-label="{{ p.pos }}번 사진 뒤로" {{ 'disabled' if loop.last }}>›</button>
+          <button type="submit" name="action" value="del:{{ p.id }}" title="삭제" aria-label="{{ p.pos }}번 사진 삭제" class="del">×</button>
+        </span>
+      </li>
+      {% endfor %}
+    </ol>
+    {% endif %}
+
+    {% if review.have < review.cap %}
+    <div class="uploader">
+      <input type="file" name="photos" id="pick" accept="image/jpeg,image/png,image/webp" multiple>
+      <button class="ghost" type="submit" name="action" value="upload" id="upbtn">사진 올리기</button>
+      <small>{{ review.cap - review.have }}장 더 올릴 수 있습니다.</small>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <h3>3. 문구</h3>
+    <p class="hint">비워 둔 칸은 회색으로 보이는 기본 문구가 들어갑니다. 줄을 바꾸면 영상에서도 줄이 바뀝니다.</p>
+    {% for s in specs %}
+    {% set v = o.texts.get(s.id, '') %}
+    <label class="field">
+      <span>{{ s.guide or s.id }}{% if s.required %} <em>필수</em>{% endif %}
+        <i class="len" data-for="t_{{ s.id }}">{{ v|length }}/{{ s.max_len }}</i></span>
+      {% if s.max_len > 20 %}
+      <textarea name="t_{{ s.id }}" id="t_{{ s.id }}" rows="2" data-max="{{ s.max_len }}"
+                placeholder="{{ s.default }}">{{ v }}</textarea>
+      {% else %}
+      <input name="t_{{ s.id }}" id="t_{{ s.id }}" value="{{ v }}" data-max="{{ s.max_len }}"
+             placeholder="{{ s.default }}">
+      {% endif %}
+    </label>
+    {% endfor %}
+  </section>
+
+  <section class="panel check">
+    <h3>4. 점검</h3>
+    {% if review.blockers %}
+      <ul class="issues bad">{% for b in review.blockers %}<li>{{ b }}</li>{% endfor %}</ul>
+    {% else %}
+      <p class="good">제출할 수 있습니다.</p>
+    {% endif %}
+    {% if review.advice %}
+      <p class="hint">아래는 그대로 제출할 수 있지만 결과물에 영향이 있습니다.</p>
+      <ul class="issues warn">{% for a in review.advice %}<li>{{ a }}</li>{% endfor %}</ul>
+    {% endif %}
+  </section>
+
+  <div class="actions">
+    <button class="ghost danger" type="submit" name="action" value="delete"
+            onclick="return confirm('작성 중인 주문과 올린 사진을 삭제할까요?')">주문 삭제</button>
+    <span class="grow"></span>
+    <button class="ghost" type="submit" name="action" value="save">저장</button>
+    <button class="cta small" type="submit" name="action" value="submit"
+            {{ 'disabled' if review.blockers }}
+            onclick="return confirm('제출하면 제작이 시작되어 직접 고칠 수 없습니다. 제출할까요?')">제출하기</button>
+  </div>
+</form>
+
+<script>
+// 글자 수 표시
+document.querySelectorAll('[data-max]').forEach(function (el) {
+  var out = document.querySelector('.len[data-for="' + el.id + '"]');
+  var max = +el.dataset.max;
+  function tick() {
+    out.textContent = el.value.length + '/' + max;
+    out.classList.toggle('over', el.value.length > max);
+  }
+  el.addEventListener('input', tick); tick();
+});
+// 파일을 고르면 바로 올린다. 문구도 같은 폼이라 함께 저장된다.
+var pick = document.getElementById('pick'), up = document.getElementById('upbtn');
+if (pick && up) {
+  pick.addEventListener('change', function () {
+    if (!pick.files.length) return;
+    up.textContent = '올리는 중… (' + pick.files.length + '장)';
+    document.getElementById('orderform').requestSubmit(up);
+  });
+}
+</script>
+{% endblock %}

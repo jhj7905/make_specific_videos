@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}영상 고르기 · 우리의 이야기{% endblock %}
+{% block body %}
+<h2 class="pagetitle">어떤 영상으로 만들까요?</h2>
+<p class="sub left">스마트스토어에서 결제하신 상품과 같은 것을 골라 주세요.</p>
+<div class="cards">
+  {% for c in cards %}
+  <form method="post" action="/order" class="card">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="template" value="{{ c.id }}">
+    <h3>{{ c.name }}</h3>
+    <dl>
+      <div><dt>길이</dt><dd>{% if c.seconds >= 60 %}{{ c.seconds // 60 }}분 {{ c.seconds % 60 }}초{% else %}{{ c.seconds }}초{% endif %}</dd></div>
+      <div><dt>사진</dt><dd>{% if c.photos_min == c.photos_max %}{{ c.photos_max }}장{% else %}{{ c.photos_min }}~{{ c.photos_max }}장{% endif %}</dd></div>
+      <div><dt>문구</dt><dd>{{ c.texts }}곳</dd></div>
+      <div><dt>화면</dt><dd>{{ '가로 (TV·프로젝터)' if c.landscape else '세로 (휴대폰)' }}</dd></div>
+    </dl>
+    <button class="cta small" type="submit">이 영상으로 시작</button>
+  </form>
+  {% else %}
+  <p class="sub left">지금은 주문할 수 있는 영상이 없습니다.</p>
+  {% endfor %}
+</div>
+{% endblock %}

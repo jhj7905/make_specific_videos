@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}주문 {{ o.code }} · 우리의 이야기{% endblock %}
+{% block body %}
+<p class="crumb"><a href="/vault">보관함</a> › 주문 {{ o.code }}</p>
+<h2 class="pagetitle">{{ card.name if card else o.template }}
+  <span class="badge s-{{ o.status }}">{{ o.status_label }}</span></h2>
+
+{% set order = ['submitted','producing','preview','done'] %}
+{% set at = {'submitted':0,'producing':1,'preview':2,'revision':2,'done':3}[o.status] %}
+<ol class="track">
+  {% for name in ['접수','제작','미리보기','완료'] %}
+  <li class="{{ 'on' if loop.index0 <= at }}">{{ name }}</li>
+  {% endfor %}
+</ol>
+
+{% if o.status == 'submitted' %}
+  <section class="panel"><p>자료를 잘 받았습니다. 결제를 확인한 뒤 제작을 시작합니다.</p></section>
+{% elif o.status == 'producing' %}
+  <section class="panel"><p>제작하고 있습니다. 장면을 하나씩 확인한 뒤 미리보기를 올려드립니다.</p></section>
+{% elif o.status == 'revision' %}
+  <section class="panel">
+    <p>수정 요청을 반영하고 있습니다. 끝나면 미리보기를 다시 올려드립니다.</p>
+    <blockquote>{{ o.revision_note }}</blockquote>
+  </section>
+{% endif %}
+
+{% if o.status == 'done' and has_final %}
+  <section class="panel">
+    <video class="player" controls preload="metadata" src="/order/{{ o.code }}/media/final"></video>
+    <div class="actions">
+      <span class="grow"></span>
+      <a class="cta small" href="/order/{{ o.code }}/media/final?download=1">최종본 내려받기</a>
+    </div>
+    <p class="hint">상영 전에 실제 기기에서 한 번 재생해 보세요.</p>
+  </section>
+{% elif has_preview and o.status in ('preview', 'revision') %}
+  <section class="panel">
+    <h3>미리보기{% if o.status == 'revision' %} <small>(수정 전)</small>{% endif %}</h3>
+    <video class="player" controls preload="metadata" src="/order/{{ o.code }}/media/preview"></video>
+    <p class="hint">미리보기는 화질을 낮추고 워터마크를 넣었습니다. 최종본에는 없습니다.</p>
+  </section>
+{% endif %}
+
+{% if o.status == 'preview' %}
+  <section class="panel">
+    <h3>확인해 주세요</h3>
+    <form method="post" action="/order/{{ o.code }}/confirm" class="row">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <p>마음에 드시면 확정해 주세요. 바로 최종본을 내려받을 수 있습니다.</p>
+      <button class="cta small" type="submit"
+              onclick="return confirm('확정하면 수정을 요청할 수 없습니다. 확정할까요?')">이대로 확정</button>
+    </form>
+    {% if revisions_left > 0 %}
+    <form method="post" action="/order/{{ o.code }}/revise" class="revise">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="field"><span>수정 요청 <i class="len">{{ revisions_left }}회 남음</i></span>
+        <textarea name="note" rows="3" maxlength="1000" required
+          placeholder="예) 3번째 장면 문구를 '함께라서 좋았어' 로 바꿔 주세요."></textarea></label>
+      <button class="ghost" type="submit">수정 요청 보내기</button>
+    </form>
+    {% else %}
+    <p class="hint">수정 횟수를 모두 사용했습니다.</p>
+    {% endif %}
+  </section>
+{% endif %}
+{% endblock %}

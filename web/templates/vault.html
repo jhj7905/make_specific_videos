@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}보관함 · 우리의 이야기{% endblock %}
+{% block body %}
+<h2 class="pagetitle">보관함</h2>
+{% if items %}
+<ul class="list">
+  {% for o in items %}
+  <li>
+    <a href="/order/{{ o.code }}">
+      <span class="t">{{ o.card.name if o.card else o.template }}</span>
+      <span class="m">주문 {{ o.code }} · 사진 {{ o.n_photos }}장 · {{ o.created_at[:10] }}</span>
+      <span class="badge s-{{ o.status }}">{{ o.status_label }}</span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="sub left">아직 주문이 없습니다.</p>
+{% endif %}
+<a class="cta small" href="/order/new">새 주문 시작하기</a>
+{% endblock %}
