@@ -1,5 +1,9 @@
 {% extends "base.html" %}
 {% block title %}주문 {{ o.code }} · 우리의 이야기{% endblock %}
+{% block head %}
+{# 기다리는 동안 새로고침하지 않아도 되게. 미리보기가 오면 멈춘다 #}
+{% if o.status in ('submitted', 'producing', 'revision') %}<meta http-equiv="refresh" content="15">{% endif %}
+{% endblock %}
 {% block body %}
 <p class="crumb"><a href="/vault">보관함</a> › 주문 {{ o.code }}</p>
 <h2 class="pagetitle">{{ card.name if card else o.template }}
@@ -14,9 +18,9 @@
 </ol>
 
 {% if o.status == 'submitted' %}
-  <section class="panel"><p>자료를 잘 받았습니다. 결제를 확인한 뒤 제작을 시작합니다.</p></section>
+  <section class="panel"><p>{% if auto %}제작을 시작했습니다. 몇 분 걸리며, 이 화면은 15초마다 저절로 새로고침됩니다.{% else %}자료를 잘 받았습니다. 결제를 확인한 뒤 제작을 시작합니다.{% endif %}</p></section>
 {% elif o.status == 'producing' %}
-  <section class="panel"><p>제작하고 있습니다. 장면을 하나씩 확인한 뒤 미리보기를 올려드립니다.</p></section>
+  <section class="panel"><p>제작하고 있습니다. {% if auto %}이 화면은 15초마다 저절로 새로고침됩니다.{% else %}장면을 하나씩 확인한 뒤 미리보기를 올려드립니다.{% endif %}</p></section>
 {% elif o.status == 'revision' %}
   <section class="panel">
     <p>수정 요청을 반영하고 있습니다. 끝나면 미리보기를 다시 올려드립니다.</p>

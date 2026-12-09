@@ -473,6 +473,12 @@ uvicorn web.app:app --host 0.0.0.0 --port 8000     # 고객용 웹
 
 상태: `draft → submitted → producing → preview ⇄ revision → done`
 
+**테스트용 자동 제작**: `MV_WEB_AUTO_PRODUCE=1` 이면 고객이 제출하는 즉시
+`render → publish` 가 백그라운드 프로세스로 돈다. 운영자 명령 없이 브라우저만으로
+처음부터 끝까지 확인할 때 쓴다 (28초 템플릿, CPU 기준 약 90초). 로그는
+`storage/web/orders/<코드>/auto.log`. 기다리는 화면은 15초마다 저절로 새로고침된다.
+**운영에서는 0** — 검수 없이 고객에게 나가면 주문제작의 의미가 없다.
+
 - 결제는 스마트스토어에서 받는다. 고객이 주문번호를 적어 내고, 운영자가
   `show` 로 보고 대조한다. 자체 결제는 없다.
 - 수정 요청이 오면 `jobs/orders/<코드>.json` 을 고치고 `render` → `publish`.

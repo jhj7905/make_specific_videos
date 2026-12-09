@@ -84,12 +84,13 @@ def cmd_render(a) -> None:
     if preflight.summarize(findings)["error"]:
         sys.exit("✖ ERROR 가 있어 렌더하지 않았습니다.")
 
+    # 렌더가 몇 분 걸리므로 시작할 때 바꿔야 고객 화면에 '제작 중' 이 보인다
+    if o["status"] == "submitted":
+        orders.set_status(o, "producing")
     res = render_job(job, force=a.force)
     orders.order_dir(o["code"]).mkdir(parents=True, exist_ok=True)
     _render_state(o["code"]).write_text(
         json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
-    if o["status"] == "submitted":
-        orders.set_status(o, "producing")
     print(f"\n마스터  {res['master']}\n프리뷰  {res.get('preview', '-')}")
     print(f"\n직접 재생해 확인한 뒤:  ./admin.sh publish {o['code']}")
 

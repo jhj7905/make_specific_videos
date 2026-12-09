@@ -43,3 +43,8 @@ MAX_PHOTO_BYTES = int(os.environ.get("MV_WEB_MAX_PHOTO_MB", "30")) * 1024 * 1024
 # 한 번의 업로드 요청 상한. 여러 번 나눠 올릴 수 있다.
 MAX_UPLOAD_BYTES = int(os.environ.get("MV_WEB_MAX_UPLOAD_MB", "200")) * 1024 * 1024
 MAX_PIXELS = 120_000_000          # 압축 폭탄 방지
+
+# 테스트용 자동 제작. 1 이면 고객이 제출하는 즉시 render → publish 를 백그라운드로
+# 돌려, 운영자 명령 없이 브라우저만으로 처음부터 끝까지 확인할 수 있다.
+# 운영에서는 0 — 검수 없이 고객에게 나가면 주문제작의 의미가 없다.
+AUTO_PRODUCE = os.environ.get("MV_WEB_AUTO_PRODUCE", "0") == "1"
