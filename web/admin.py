@@ -45,10 +45,13 @@ def cmd_list(a) -> None:
     for o in rows:
         n = len(orders.photos(o))
         mark = "▶" if o["status"] in TODO else " "
+        if orders.auto_state(o["code"]) == "failed" and o["status"] in ("submitted", "producing"):
+            mark = "✖"
         print(f"{mark} {o['code']}  {o['status_label']:<8} {o['template']:<20} "
               f"사진 {n:>2}장  스토어 {o['store_order_no'] or '-':<18} "
               f"{(o['submitted_at'] or o['created_at'])[:16]}")
     print("\n▶ = 지금 할 일.  render → (직접 확인) → publish")
+    print("✖ = 자동 제작 실패. storage/web/orders/<코드>/auto.log 확인 후 render")
 
 
 def cmd_show(a) -> None:

@@ -89,7 +89,7 @@ def order_page(code: str, request: Request):
                     specs=orders.text_specs(tpl), photos=orders.photos(o),
                     review=orders.review(o))
     return page(request, "order_view.html", user=user, o=o, card=card,
-                auto=config.AUTO_PRODUCE,
+                auto=orders.auto_state(code),
                 has_preview=orders.deliverable(code, "preview") is not None,
                 has_final=orders.deliverable(code, "final") is not None,
                 revisions_left=max(0, config.MAX_REVISIONS - o["revisions_used"]))

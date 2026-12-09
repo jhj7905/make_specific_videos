@@ -50,6 +50,25 @@ def job_path(code: str) -> Path:
     return config.JOBS_DIR / f"{code}.json"
 
 
+def auto_state(code: str) -> str | None:
+    """자동 제작(MV_WEB_AUTO_PRODUCE)이 이 주문에 실제로 걸렸는지.
+
+    None    자동 제작이 걸린 적 없음 (자동 모드 전에 제출된 주문 포함)
+    running 돌고 있거나 끝남
+    failed  기록에 실패가 남음
+
+    서버 설정만 보고 '제작을 시작했습니다' 를 띄우면, 자동 모드를 켜기 전에
+    제출된 주문은 아무 일도 없는 화면에서 끝없이 기다리게 된다.
+    """
+    log = order_dir(code) / "auto.log"
+    if not log.exists():
+        return None
+    tail = log.read_bytes()[-4000:].decode("utf-8", "replace")
+    if "✖" in tail or "Traceback" in tail:
+        return "failed"
+    return "running"
+
+
 def deliverable(code: str, kind: str) -> Path | None:
     p = deliver_dir(code) / {"preview": "preview.mp4", "final": "final.mp4"}[kind]
     return p if p.exists() else None
