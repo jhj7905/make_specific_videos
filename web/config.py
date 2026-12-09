@@ -38,13 +38,14 @@ JOBS_DIR = ROOT / "jobs" / "orders"
 TEMPLATES = [t.strip() for t in os.environ.get(
     "MV_WEB_TEMPLATES", "scrapbook_love_02,scrapbook_love_01").split(",") if t.strip()]
 
-MAX_REVISIONS = int(os.environ.get("MV_WEB_REVISIONS", "1"))
+# 미리보기를 보고 고객이 직접 고쳐 다시 만들 수 있는 횟수. 한 번 다시 만들
+# 때마다 렌더가 한 번 돈다(바뀐 장면만 다시 만들어 1분 안팎).
+MAX_REVISIONS = int(os.environ.get("MV_WEB_REVISIONS", "2"))
 MAX_PHOTO_BYTES = int(os.environ.get("MV_WEB_MAX_PHOTO_MB", "30")) * 1024 * 1024
 # 한 번의 업로드 요청 상한. 여러 번 나눠 올릴 수 있다.
 MAX_UPLOAD_BYTES = int(os.environ.get("MV_WEB_MAX_UPLOAD_MB", "200")) * 1024 * 1024
 MAX_PIXELS = 120_000_000          # 압축 폭탄 방지
 
-# 테스트용 자동 제작. 1 이면 고객이 제출하는 즉시 render → publish 를 백그라운드로
-# 돌려, 운영자 명령 없이 브라우저만으로 처음부터 끝까지 확인할 수 있다.
-# 운영에서는 0 — 검수 없이 고객에게 나가면 주문제작의 의미가 없다.
-AUTO_PRODUCE = os.environ.get("MV_WEB_AUTO_PRODUCE", "0") == "1"
+# 자동 제작. 1(기본)이면 제출된 주문을 대기열이 순서대로 render → publish 한다.
+# 0 이면 운영자가 ./admin.sh render · publish 로 직접 만든다.
+AUTO_PRODUCE = os.environ.get("MV_WEB_AUTO_PRODUCE", "1") == "1"

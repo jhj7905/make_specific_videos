@@ -5,7 +5,7 @@
 캐낼 단서가 된다.
 """
 from __future__ import annotations
-import os, secrets, subprocess, sys
+import secrets
 from pathlib import Path
 
 from fastapi import APIRouter, Request
@@ -24,24 +24,6 @@ def _to(url: str, messages: list[str] | None = None, kind: str = "ok") -> Redire
     resp = RedirectResponse(url, status_code=303)
     flash(resp, messages or [], kind)
     return resp
-
-
-def _auto_produce(code: str) -> None:
-    """테스트용: 운영자 명령(render → publish)을 백그라운드 프로세스로 돌린다.
-
-    웹 프로세스 안에서 렌더하면 그 몇 분 동안 서버가 묶인다. 별도 프로세스로
-    떼어 두면 웹은 그대로 응답하고, 실패해도 웹이 죽지 않는다. 출력은 주문
-    폴더의 auto.log 에 남는다.
-    """
-    d = orders.order_dir(code)
-    d.mkdir(parents=True, exist_ok=True)
-    root = Path(__file__).resolve().parent.parent
-    py = sys.executable
-    cmd = (f'"{py}" -m web.admin render {code} && "{py}" -m web.admin publish {code}')
-    with (d / "auto.log").open("ab") as log:
-        subprocess.Popen(["bash", "-c", cmd], cwd=root, env=dict(os.environ),
-                         stdout=log, stderr=subprocess.STDOUT,
-                         stdin=subprocess.DEVNULL, start_new_session=True)
 
 
 def _not_found(request: Request):
@@ -89,7 +71,7 @@ def order_page(code: str, request: Request):
                     specs=orders.text_specs(tpl), photos=orders.photos(o),
                     review=orders.review(o))
     return page(request, "order_view.html", user=user, o=o, card=card,
-                auto=orders.auto_state(code),
+                auto=config.AUTO_PRODUCE,
                 has_preview=orders.deliverable(code, "preview") is not None,
                 has_final=orders.deliverable(code, "final") is not None,
                 revisions_left=max(0, config.MAX_REVISIONS - o["revisions_used"]))
@@ -177,9 +159,7 @@ async def order_update(code: str, request: Request):
         elif action == "submit":
             orders.submit(o)
             if config.AUTO_PRODUCE:
-                _auto_produce(code)
-                return _to(back, ["접수되었습니다. 테스트 모드라 바로 제작을 시작합니다 — "
-                                  "몇 분 뒤 이 화면에 미리보기가 나타납니다."])
+                return _to(back, ["제출되었습니다. 영상을 만들고 있습니다."])
             return _to(back, ["접수되었습니다. 제작을 시작하면 이 화면에 표시됩니다."])
         elif action == "delete":
             orders.delete_draft(o)
@@ -193,9 +173,9 @@ async def order_update(code: str, request: Request):
                done + notes, "err" if notes else "ok")
 
 
-@router.post("/order/{code}/revise")
-async def order_revise(code: str, request: Request):
-    return await _customer_action(code, request, "revise")
+@router.post("/order/{code}/reopen")
+async def order_reopen(code: str, request: Request):
+    return await _customer_action(code, request, "reopen")
 
 
 @router.post("/order/{code}/confirm")
@@ -215,9 +195,9 @@ async def _customer_action(code: str, request: Request, what: str):
     if not csrf_ok(user, form.get("csrf")):
         return _to(back, ["요청이 만료되었습니다. 다시 시도해 주세요."], "err")
     try:
-        if what == "revise":
-            orders.request_revision(o, str(form.get("note", "")))
-            return _to(back, ["수정 요청을 받았습니다. 반영되면 미리보기를 다시 올려드립니다."])
+        if what == "reopen":
+            orders.reopen(o)
+            return _to(back)          # 작성 화면이 '고치는 중' 안내를 직접 띄운다
         orders.confirm(o)
         return _to(back, ["확정되었습니다. 최종본을 내려받으실 수 있습니다."])
     except OrderError as e:

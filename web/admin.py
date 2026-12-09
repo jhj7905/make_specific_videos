@@ -21,7 +21,7 @@ from engine.render import render_job
 from engine.spec import Job, load_template
 from web import db, orders
 
-TODO = ("submitted", "producing", "revision")
+TODO = ("submitted", "producing", "revision", "failed")
 
 
 def _order(code: str) -> dict:
@@ -45,13 +45,13 @@ def cmd_list(a) -> None:
     for o in rows:
         n = len(orders.photos(o))
         mark = "▶" if o["status"] in TODO else " "
-        if orders.auto_state(o["code"]) == "failed" and o["status"] in ("submitted", "producing"):
+        if o["status"] == "failed":
             mark = "✖"
         print(f"{mark} {o['code']}  {o['status_label']:<8} {o['template']:<20} "
               f"사진 {n:>2}장  스토어 {o['store_order_no'] or '-':<18} "
               f"{(o['submitted_at'] or o['created_at'])[:16]}")
     print("\n▶ = 지금 할 일.  render → (직접 확인) → publish")
-    print("✖ = 자동 제작 실패. storage/web/orders/<코드>/auto.log 확인 후 render")
+    print("✖ = 자동 제작 실패. storage/web/orders/<코드>/auto.log 확인 후 retry")
 
 
 def cmd_show(a) -> None:
@@ -98,6 +98,15 @@ def cmd_render(a) -> None:
     print(f"\n직접 재생해 확인한 뒤:  ./admin.sh publish {o['code']}")
 
 
+def cmd_retry(a) -> None:
+    """실패한 주문을 대기열에 다시 넣는다 (원인을 고친 뒤)."""
+    o = _order(a.code)
+    if o["status"] not in ("failed", "producing"):
+        sys.exit(f"✖ '{o['status_label']}' 상태는 다시 넣을 수 없습니다.")
+    orders.set_status(o, "submitted")
+    print(f"✔ {o['code']} 를 대기열에 다시 넣었습니다. 웹 서버가 이어서 만듭니다.")
+
+
 def cmd_publish(a) -> None:
     o = _order(a.code)
     if o["status"] in ("draft", "submitted", "done"):
@@ -132,7 +141,6 @@ def cmd_publish(a) -> None:
         tmp.replace(out / name)          # 고객이 반쯤 복사된 파일을 받지 않게
     orders.set_status(o, "preview", published_at=db.now())
     print(f"✔ {o['code']} 보관함에 올렸습니다 (미리보기 공개, 최종본은 고객 확정 후 공개).")
-    print("  고객에게 '미리보기가 도착했습니다' 를 알려 주세요 — 자동 알림은 아직 없습니다.")
 
 
 def cmd_purge(a) -> None:
@@ -175,6 +183,8 @@ def main() -> None:
     s = sub.add_parser("render", help="검증 후 렌더"); s.add_argument("code")
     s.add_argument("--force", action="store_true", help="씬 캐시 무시")
     s.set_defaults(fn=cmd_render)
+    s = sub.add_parser("retry", help="실패한 주문을 자동 제작 대기열에 다시 넣기")
+    s.add_argument("code"); s.set_defaults(fn=cmd_retry)
     s = sub.add_parser("publish", help="보관함에 올리기"); s.add_argument("code")
     s.add_argument("--force", action="store_true", help="납품 게이트 무시")
     s.set_defaults(fn=cmd_publish)

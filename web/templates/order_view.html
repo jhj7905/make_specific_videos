@@ -1,33 +1,27 @@
 {% extends "base.html" %}
 {% block title %}주문 {{ o.code }} · 우리의 이야기{% endblock %}
 {% block head %}
-{# 기다리는 동안 새로고침하지 않아도 되게. 미리보기가 오면 멈춘다 #}
-{% if o.status in ('submitted', 'producing', 'revision') and auto != 'failed' %}<meta http-equiv="refresh" content="15">{% endif %}
+{# 기다리는 동안 새로고침하지 않아도 되게. 미리보기가 오거나 실패하면 멈춘다 #}
+{% if o.status in ('submitted', 'producing', 'revision') %}<meta http-equiv="refresh" content="10">{% endif %}
 {% endblock %}
 {% block body %}
 <p class="crumb"><a href="/vault">보관함</a> › 주문 {{ o.code }}</p>
 <h2 class="pagetitle">{{ card.name if card else o.template }}
   <span class="badge s-{{ o.status }}">{{ o.status_label }}</span></h2>
 
-{% set order = ['submitted','producing','preview','done'] %}
-{% set at = {'submitted':0,'producing':1,'preview':2,'revision':2,'done':3}[o.status] %}
+{% set at = {'submitted':0,'producing':1,'failed':1,'preview':2,'revision':2,'done':3}.get(o.status, 0) %}
 <ol class="track">
-  {% for name in ['접수','제작','미리보기','완료'] %}
+  {% for name in ['제출','제작','미리보기','완료'] %}
   <li class="{{ 'on' if loop.index0 <= at }}">{{ name }}</li>
   {% endfor %}
 </ol>
 
-{% if auto == 'failed' and o.status in ('submitted', 'producing') %}
-  <section class="panel"><p class="err">자동 제작이 중간에 멈췄습니다. 운영자가 확인한 뒤 다시 진행합니다.</p></section>
-{% elif o.status == 'submitted' %}
-  <section class="panel"><p>{% if auto %}제작을 시작했습니다. 몇 분 걸리며, 이 화면은 15초마다 저절로 새로고침됩니다.{% else %}자료를 잘 받았습니다. 결제를 확인한 뒤 제작을 시작합니다.{% endif %}</p></section>
-{% elif o.status == 'producing' %}
-  <section class="panel"><p>제작하고 있습니다. {% if auto %}이 화면은 15초마다 저절로 새로고침됩니다.{% else %}장면을 하나씩 확인한 뒤 미리보기를 올려드립니다.{% endif %}</p></section>
-{% elif o.status == 'revision' %}
-  <section class="panel">
-    <p>수정 요청을 반영하고 있습니다. 끝나면 미리보기를 다시 올려드립니다.</p>
-    <blockquote>{{ o.revision_note }}</blockquote>
-  </section>
+{% if o.status == 'submitted' %}
+  <section class="panel"><p>{% if auto %}곧 제작을 시작합니다. 이 화면은 저절로 새로고침됩니다.{% else %}자료를 잘 받았습니다. 결제를 확인한 뒤 제작을 시작합니다.{% endif %}</p></section>
+{% elif o.status in ('producing', 'revision') %}
+  <section class="panel"><p>영상을 만들고 있습니다. 보통 1~2분 걸리며, 이 화면은 저절로 새로고침됩니다.</p></section>
+{% elif o.status == 'failed' %}
+  <section class="panel"><p class="err">영상을 만드는 중에 문제가 생겼습니다. 확인한 뒤 다시 만들어 드리겠습니다.</p></section>
 {% endif %}
 
 {% if o.status == 'done' and has_final %}
@@ -39,34 +33,35 @@
     </div>
     <p class="hint">상영 전에 실제 기기에서 한 번 재생해 보세요.</p>
   </section>
-{% elif has_preview and o.status in ('preview', 'revision') %}
+{% elif o.status == 'preview' and has_preview %}
   <section class="panel">
-    <h3>미리보기{% if o.status == 'revision' %} <small>(수정 전)</small>{% endif %}</h3>
+    <h3>미리보기</h3>
     <video class="player" controls preload="metadata" src="/order/{{ o.code }}/media/preview"></video>
     <p class="hint">미리보기는 화질을 낮추고 워터마크를 넣었습니다. 최종본에는 없습니다.</p>
   </section>
-{% endif %}
 
-{% if o.status == 'preview' %}
-  <section class="panel">
-    <h3>확인해 주세요</h3>
-    <form method="post" action="/order/{{ o.code }}/confirm" class="row">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <p>마음에 드시면 확정해 주세요. 바로 최종본을 내려받을 수 있습니다.</p>
-      <button class="cta small" type="submit"
-              onclick="return confirm('확정하면 수정을 요청할 수 없습니다. 확정할까요?')">이대로 확정</button>
-    </form>
-    {% if revisions_left > 0 %}
-    <form method="post" action="/order/{{ o.code }}/revise" class="revise">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <label class="field"><span>수정 요청 <i class="len">{{ revisions_left }}회 남음</i></span>
-        <textarea name="note" rows="3" maxlength="1000" required
-          placeholder="예) 3번째 장면 문구를 '함께라서 좋았어' 로 바꿔 주세요."></textarea></label>
-      <button class="ghost" type="submit">수정 요청 보내기</button>
-    </form>
-    {% else %}
-    <p class="hint">수정 횟수를 모두 사용했습니다.</p>
-    {% endif %}
+  <section class="panel choose">
+    <div class="opt">
+      <h3>마음에 들어요</h3>
+      <p>확정하면 워터마크 없는 최종본을 바로 내려받을 수 있습니다. 확정한 뒤에는 고칠 수 없습니다.</p>
+      <form method="post" action="/order/{{ o.code }}/confirm">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="cta small" type="submit"
+                onclick="return confirm('확정하면 더 이상 고칠 수 없습니다. 확정할까요?')">이대로 확정</button>
+      </form>
+    </div>
+    <div class="opt">
+      <h3>고치고 싶어요 <span class="len">{{ revisions_left }}번 남음</span></h3>
+      {% if revisions_left > 0 %}
+      <p>문구와 사진을 직접 고친 뒤 다시 제출하면 새로 만들어집니다. 바뀐 장면만 다시 만들어 금방 끝납니다.</p>
+      <form method="post" action="/order/{{ o.code }}/reopen">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="ghost" type="submit">문구 · 사진 고치기</button>
+      </form>
+      {% else %}
+      <p>다시 만들기 횟수를 모두 사용했습니다.</p>
+      {% endif %}
+    </div>
   </section>
 {% endif %}
 {% endblock %}

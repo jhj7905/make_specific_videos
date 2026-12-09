@@ -449,43 +449,67 @@ uvicorn web.app:app --reload
 담는다. 오류는 ASCII 코드(`?error=state`)로 넘기고 문구는 `app.ERRORS` 에서
 매핑한다. 성공 경로는 ASCII 라 이 버그가 테스트에서 늦게 드러났다.
 
-## 웹 (주문 · 보관함 · 운영)
+## 웹 (주문 · 보관함 · 자동 제작)
 
-제작 모델은 **주문제작**이다. 고객은 자료를 올리고 완성본을 받아갈 뿐 렌더를
-직접 돌리지 않는다. 운영자가 렌더하고 직접 확인한 것만 보관함에 올라간다.
+**고객이 사진과 문구만 올리면 사람 손 없이 영상이 나온다.** 미리보기가 마음에 안
+들면 고객이 직접 문구·사진을 고쳐 다시 만든다. 운영자는 렌더가 실패했을 때만 끼어든다.
 
 ```
 고객   로그인 → 영상 고르기 → 사진·문구 올리기 → 제출
-운영   ./admin.sh list → render → (직접 재생해 확인) → publish
-고객   보관함에서 미리보기 → 수정 요청(1회) 또는 확정 → 최종본 내려받기
+자동   대기열이 순서대로 render → publish  (28초 템플릿 약 1~2분)
+고객   미리보기 → 이대로 확정 → 최종본 내려받기
+              └→ 문구·사진 고치기 → 다시 제출 → 바뀐 장면만 다시 만듦 (기본 2번까지)
 ```
 
 ```bash
 pip install -r requirements-web.txt
-uvicorn web.app:app --host 0.0.0.0 --port 8000     # 고객용 웹
-
-./admin.sh list                 # 처리할 주문
-./admin.sh show   MXXXXXXXX     # 문구 · 사진 · 수정 요청 · 스토어 주문번호
-./admin.sh render MXXXXXXXX     # check → render (바뀐 씬만)
-./admin.sh publish MXXXXXXXX    # check --sale 통과 시 보관함에 올림
-./admin.sh purge --days 30      # 확정 후 오래된 고객 사진 파기 (--yes 로 실행)
+MV_NVENC=0 MV_WEB_SECRET=... uvicorn web.app:app --host 0.0.0.0 --port 8000
 ```
 
-상태: `draft → submitted → producing → preview ⇄ revision → done`
+상태: `draft → submitted → producing → preview → done`, 고치기는 `preview → draft`,
+실패는 `producing → failed`.
 
-**테스트용 자동 제작**: `MV_WEB_AUTO_PRODUCE=1` 이면 고객이 제출하는 즉시
-`render → publish` 가 백그라운드 프로세스로 돈다. 운영자 명령 없이 브라우저만으로
-처음부터 끝까지 확인할 때 쓴다 (28초 템플릿, CPU 기준 약 90초). 로그는
-`storage/web/orders/<코드>/auto.log`. 기다리는 화면은 15초마다 저절로 새로고침된다.
-**운영에서는 0** — 검수 없이 고객에게 나가면 주문제작의 의미가 없다.
+### 제작 대기열 (`web/worker.py`)
 
-- 결제는 스마트스토어에서 받는다. 고객이 주문번호를 적어 내고, 운영자가
-  `show` 로 보고 대조한다. 자체 결제는 없다.
-- 수정 요청이 오면 `jobs/orders/<코드>.json` 을 고치고 `render` → `publish`.
-  job 을 고친 뒤 렌더하지 않고 `publish` 하면 막는다.
-- 최종본은 `publish` 때 함께 올라가지만 고객이 **확정한 뒤에만** 내려받을 수 있다.
-- 미리보기 도착 알림은 아직 없다. `publish` 후 직접 알려야 한다.
-- 운영자 화면을 웹에 두지 않았다. 관리자 로그인은 그 자체가 가장 위험한 문이다.
+웹 프로세스 안의 스레드 하나가 제출된 주문을 **한 번에 하나씩** 꺼내 운영자 명령
+(`web.admin render` → `publish`)을 별도 프로세스로 돌린다.
+
+- 동시에 여러 개를 돌리면 서버가 버티지 못한다. 줄을 세운다.
+- 별도 프로세스라 렌더가 몇 분 걸려도 웹은 응답하고, 렌더가 죽어도 웹은 살아 있다.
+- 서버가 렌더 도중 꺼지면 그 주문은 `producing` 에 남는다. 다시 켤 때 줄에 되돌린다.
+- 렌더 환경변수(`MV_NVENC` 등)는 웹 서버를 띄운 환경을 그대로 물려받는다.
+  GPU 인코더가 없는 서버면 `MV_NVENC=0` 을 웹 서버에 붙여야 한다.
+- ⚠️ uvicorn 은 `--workers 1` 로. 워커가 여럿이면 대기열도 여럿이 되어 렌더가
+  동시에 돈다 (꺼내기가 원자적이라 같은 주문을 두 번 만들지는 않는다).
+- 진행 기록: `storage/web/orders/<코드>/auto.log`
+- `MV_WEB_AUTO_PRODUCE=0` 이면 대기열을 끄고 운영자가 직접 만든다.
+
+### 고객이 직접 고치기
+
+수정 요청을 글로 받아 운영자가 고치는 방식은 쓰지 않는다. 사람이 끼는 순간
+주문마다 일이 생긴다. 미리보기 화면의 "문구 · 사진 고치기"가 주문을 작성 상태로
+되돌리고, 다시 제출하면 대기열이 다시 만든다. 씬 캐시 덕에 문구 하나를 고치면
+1분 안팎이다 (실측: 첫 제작 99초 → 다시 만들기 31초, 6/7씬 재사용).
+
+횟수는 `MV_WEB_REVISIONS` (기본 2). 무제한이면 렌더 비용이 끝없이 늘어난다.
+한 번 만들어진 주문은 고치는 중이어도 삭제할 수 없다 (영상까지 사라진다).
+
+### 운영자
+
+```bash
+./admin.sh list                 # ✖ = 자동 제작 실패
+./admin.sh show   MXXXXXXXX     # 문구 · 사진 · 스토어 주문번호
+./admin.sh retry  MXXXXXXXX     # 원인을 고친 뒤 대기열에 다시 넣기
+./admin.sh purge --days 30      # 확정 후 오래된 고객 사진 파기 (--yes 로 실행)
+# 대기열을 끈 경우(MV_WEB_AUTO_PRODUCE=0)
+./admin.sh render MXXXXXXXX && ./admin.sh publish MXXXXXXXX
+```
+
+- 결제는 스마트스토어에서 받는다. 고객이 적어 낸 주문번호를 `show` 로 대조한다.
+  **자동 제작은 결제 확인을 기다리지 않는다** — 결제 없이 제출해도 영상이 만들어진다.
+  최종본 다운로드를 결제 확인 뒤로 미루려면 별도 작업이 필요하다.
+- `publish` 는 `check --sale` 을 통과해야 한다 (음원 라이선스까지 ERROR).
+- 최종본은 함께 올라가지만 고객이 **확정한 뒤에만** 내려받을 수 있다.
 
 고객 화면의 점검은 `engine.preflight` 를 그대로 쓰되 고객이 조치할 수 없는
 항목(음원·폰트)은 뺀다. 비워 둔 문구 칸에는 템플릿 예시가 들어가므로, 날짜·
@@ -496,8 +520,7 @@ uvicorn web.app:app --host 0.0.0.0 --port 8000     # 고객용 웹
   판정하고 저장 파일명은 서버가 짓는다. 원본은 내보내지 않고 썸네일만 보여준다.
 - 남의 주문은 없는 주문과 똑같이 404 다.
 - `Content-Length` 없는 요청은 411, 한 요청 200MB·사진 한 장 30MB 상한.
-  ⚠️ 앞단(nginx 등)에도 `client_max_body_size` 를 걸 것. 앱의 상한은
-  본문을 받기 시작한 뒤의 방어다.
+  ⚠️ 앞단(nginx 등)에도 `client_max_body_size` 를 걸 것.
 - 상태를 바꾸는 요청은 전부 CSRF 토큰을 확인한다.
 
 운영에 올리기 전

@@ -5,7 +5,9 @@
 렌더하고(web/admin.py), 눈으로 확인한 것만 보관함에 올린다.
 
 상태 흐름
-  draft → submitted → producing → preview ⇄ revision → done
+  draft → submitted → producing → preview → done
+                         │            └→ draft (고객이 직접 고쳐 다시 제출)
+                         └→ failed (운영자가 확인)
 """
 from __future__ import annotations
 import json, re, secrets, shutil
@@ -22,7 +24,8 @@ STATUS = {
     "submitted": "접수됨",
     "producing": "제작 중",
     "preview":   "미리보기 도착",
-    "revision":  "수정 반영 중",
+    "revision":  "수정 반영 중",          # 예전 주문용
+    "failed":    "제작 실패",
     "done":      "완료",
 }
 FORMATS = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp", "MPO": ".jpg"}
@@ -48,25 +51,6 @@ def deliver_dir(code: str) -> Path:
 
 def job_path(code: str) -> Path:
     return config.JOBS_DIR / f"{code}.json"
-
-
-def auto_state(code: str) -> str | None:
-    """자동 제작(MV_WEB_AUTO_PRODUCE)이 이 주문에 실제로 걸렸는지.
-
-    None    자동 제작이 걸린 적 없음 (자동 모드 전에 제출된 주문 포함)
-    running 돌고 있거나 끝남
-    failed  기록에 실패가 남음
-
-    서버 설정만 보고 '제작을 시작했습니다' 를 띄우면, 자동 모드를 켜기 전에
-    제출된 주문은 아무 일도 없는 화면에서 끝없이 기다리게 된다.
-    """
-    log = order_dir(code) / "auto.log"
-    if not log.exists():
-        return None
-    tail = log.read_bytes()[-4000:].decode("utf-8", "replace")
-    if "✖" in tail or "Traceback" in tail:
-        return "failed"
-    return "running"
 
 
 def deliverable(code: str, kind: str) -> Path | None:
@@ -167,7 +151,7 @@ def set_status(order: dict, status: str, **extra) -> None:
 
 def _require_draft(order: dict) -> None:
     if order["status"] != "draft":
-        raise OrderError("이미 접수된 주문은 고칠 수 없습니다. 수정 요청을 이용해 주세요.")
+        raise OrderError("제작 중이거나 완료된 주문은 고칠 수 없습니다.")
 
 
 def clean_text(v: str) -> str:
@@ -198,6 +182,9 @@ def save_texts(order: dict, form: dict, store_order_no: str) -> list[str]:
 
 def delete_draft(order: dict) -> None:
     _require_draft(order)
+    if order["revisions_used"]:
+        # 이미 한 번 만들어진 주문이다. 고치던 중에 지우면 영상까지 사라진다
+        raise OrderError("이미 영상이 만들어진 주문은 삭제할 수 없습니다.")
     with db.conn() as c:
         c.execute("DELETE FROM photos WHERE order_id=?", (order["id"],))
         c.execute("DELETE FROM orders WHERE id=?", (order["id"],))
@@ -381,16 +368,18 @@ def submit(order: dict) -> None:
     set_status(order, "submitted", submitted_at=db.now())
 
 
-def request_revision(order: dict, note: str) -> None:
+def reopen(order: dict) -> None:
+    """미리보기를 본 고객이 직접 고치도록 작성 상태로 되돌린다.
+
+    수정 요청을 받아 운영자가 고치는 방식은 쓰지 않는다. 고객이 문구·사진을
+    직접 바꾸고 다시 제출하면 자동으로 다시 만들어진다. 바뀐 장면만 다시
+    렌더하므로 1분 안팎이다.
+    """
     if order["status"] != "preview":
-        raise OrderError("미리보기가 도착한 뒤에 수정을 요청할 수 있습니다.")
+        raise OrderError("미리보기가 나온 뒤에 고칠 수 있습니다.")
     if order["revisions_used"] >= config.MAX_REVISIONS:
-        raise OrderError(f"수정은 {config.MAX_REVISIONS}회까지 가능합니다.")
-    note = clean_text(note)[:1000]
-    if len(note) < 5:
-        raise OrderError("어디를 어떻게 바꿀지 적어 주세요.")
-    set_status(order, "revision", revision_note=note,
-               revisions_used=order["revisions_used"] + 1)
+        raise OrderError(f"다시 만들기는 {config.MAX_REVISIONS}번까지 가능합니다.")
+    set_status(order, "draft", revisions_used=order["revisions_used"] + 1)
 
 
 def confirm(order: dict) -> None:

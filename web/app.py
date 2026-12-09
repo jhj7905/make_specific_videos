@@ -14,7 +14,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
 
-from web import config, db, oauth, session
+from web import config, db, oauth, session, worker
 from web.deps import BASE, current_user, page
 from web.routes import router as order_router
 
@@ -26,7 +26,11 @@ async def lifespan(_app):
         print("[warn] MV_WEB_SECRET 미설정 — 재시작하면 모든 세션이 끊깁니다")
     if config.DEV_MOCK:
         print("[warn] 목 로그인이 켜져 있습니다 (MV_WEB_DEV_MOCK=1). 운영에서는 끄세요")
+    if config.AUTO_PRODUCE:
+        worker.start()
+        print("[info] 자동 제작 대기열 시작 (MV_WEB_AUTO_PRODUCE=0 으로 끌 수 있습니다)")
     yield
+    worker.stop()
 
 
 app = FastAPI(title="영상 주문제작", lifespan=lifespan,
